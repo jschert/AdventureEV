@@ -4,6 +4,14 @@ AdventureEV is a personal, experimental driver-assistance fork for **first-gener
 
 **This is not self-driving or a recommended first install.** If you've never used a comma, start with [official openpilot](https://comma.ai/openpilot) on a [supported vehicle](https://comma.ai/vehicles). AdventureEV raises a steering limit in the hardware's safety firmware; see [the upstream guidance and why we keep logs local](#why-adventureev-keeps-logs-local). Passing software tests is not proof of safe steering on the road. Keep your hands on the wheel, eyes on the road, and be ready to take over immediately.
 
+## Key features
+
+- **More available steering torque (from AdventurePilot):** AdventureEV adopts higher speed-dependent limits in both the Rivian steering controller and panda's safety firmware. See [what changed](#what-changed) for the exact limits.
+- **Steering with the standard Rivian harness (from EVPilot):** The controller requests turning force from the truck's power steering rather than a specific steering-wheel angle. It does not require the xnor Extreme kit.
+- **Steering assistance separate from cruise (from EVPilot and sunnypilot):** Enhanced MADS lets you use steering assistance independently of cruise. With optional experimental speed control off, Rivian's own adaptive cruise still handles speed and following distance.
+- **Selectable lane-centering options (from EVPilot):** Choose **Off**, **Blendful**, or **Lane Guard** under **Steering**.
+- **Local-only drive logs (AdventureEV change):** Drive and diagnostic logs are still recorded on the comma, but the [built-in upload paths are disabled](#why-adventureev-keeps-logs-local).
+
 ## Where it comes from
 
 A **comma four** is a windshield-mounted device with cameras and a computer. A **harness** is the vehicle-specific wiring that lets it communicate with the truck. **openpilot** is the software that runs on the device. A **fork** is a separately maintained version of that software, not an app you install alongside it.
@@ -12,10 +20,10 @@ A **comma four** is a windshield-mounted device with cameras and a computer. A *
 | --- | --- |
 | [comma.ai openpilot](https://github.com/commaai/openpilot) | The original driving stack: camera-based driving models, steering and cruise-control software, driver monitoring, and the on-device interface. |
 | [sunnypilot](https://github.com/sunnypilot/sunnypilot) | The openpilot fork underneath EVPilot, with features such as the driving-model picker and MADS, which can let you use steering assistance separately from cruise. |
-| [EVPilot](https://evpilotgo.com/) | The complete starting point is its [`torque` branch at `3415e93c`](https://github.com/evpilotgo/openpilot/commit/3415e93c4076b3053f737174de8b6a44c75971e5). This brings in EVPilot's Rivian integration, built in part on xnor-tech's Rivian port, and its Rivian-specific steering and cruise behavior. It includes EVPilot's Enhanced MADS and lane-centering options; those aren't new AdventureEV features. |
+| [EVPilot](https://evpilotgo.com/) | The complete starting point is its [`torque` branch at `3415e93c`](https://github.com/evpilotgo/openpilot/commit/3415e93c4076b3053f737174de8b6a44c75971e5). This brings in EVPilot's Rivian integration, built in part on xnor-tech's Rivian port, and its Rivian-specific steering and cruise behavior. |
 | [AdventurePilot](https://github.com/AdventurePilotDev/AdventurePilot) | The speed-dependent Rivian steering torque limits for the controller and the safety firmware. No other AdventurePilot features are imported. |
 
-On this build, steering is **torque-based**: it asks the truck's electric power steering for a turning force, not a specific steering-wheel angle. It does not add angle steering or require the xnor Extreme kit. With openpilot's optional experimental speed control left off, Rivian's own adaptive cruise still manages speed and following distance. AdventureEV does not change cruise-control logic, driving models, or driver monitoring from its EVPilot base. This guide does not cover experimental speed control, aftermarket harnesses, other comma models, or Gen 2 Rivians.
+AdventureEV does not add angle steering or change cruise-control logic, driving models, or driver monitoring from its EVPilot base. This guide does not cover experimental speed control, aftermarket harnesses, other comma models, or Gen 2 Rivians.
 
 ## What changed
 

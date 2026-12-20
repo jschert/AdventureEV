@@ -33,11 +33,13 @@ On this build, steering is **torque-based**: it asks the truck's electric power 
 
 The speeds shown are rounded; the software interpolates the limits between its speed breakpoints. See the [complete comparison with EVPilot](https://github.com/jschert/AdventureEV/compare/3415e93c4076b3053f737174de8b6a44c75971e5...AdventureEV) for the exact changes. This fork does not automatically pull new code from its upstream projects.
 
-## Log privacy
+## Why AdventureEV keeps logs local
 
-AdventureEV still records drive and diagnostic logs locally. The built-in comma connect and sunnylink uploaders, remote requests for recorded logs or clips, and forwarding of saved diagnostics and stats are disabled. Existing upload settings don't override this, and a reconnect does not resume saved upload requests.
+The [community-maintained openpilot fork guide](https://github.com/commaai/openpilot/wiki/Forks#badunsafe-forks) says changing panda's steering limits is prohibited under comma's safety guidelines. It also warns that a device may be banned from comma's servers if it uploads logs from a fork with those changes. AdventureEV raises the Rivian steering limit in panda, so we've chosen to keep this build's logs on the device rather than send them to comma connect or sunnylink.
 
-This is not an offline mode: setup, updates, and other online features can still use the network. Nothing here removes data that was already uploaded by a previous build. Disabling uploads does not change the steering-limit warning above.
+**Keeping logs local does not make AdventureEV compliant with comma's steering-limit guideline.** The guide does not ask forks to disable uploads or say that doing so protects access to comma's services. If keeping access to comma connect is essential, use official openpilot rather than relying on disabled uploads.
+
+AdventureEV still records drive and diagnostic logs locally. It disables the built-in uploaders, remote requests for recorded logs or clips, and forwarding of saved diagnostics and stats. Existing upload settings cannot override this, and reconnecting does not resume saved upload requests. Setup, updates, and other online features can still use the network. This change cannot remove data already uploaded by a previous build.
 
 ## Install on a comma four
 

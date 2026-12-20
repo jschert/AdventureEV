@@ -2,7 +2,7 @@
 
 AdventureEV is a personal, experimental driver-assistance fork for **first-generation Rivian R1T and R1S vehicles using a comma four and the standard comma Rivian harness**. It takes [EVPilot's torque-only build](https://github.com/evpilotgo/openpilot/releases/tag/torque-2026.12.16-3415e93) and adopts [AdventurePilot's Rivian steering torque limits](https://github.com/AdventurePilotDev/AdventurePilot/blob/5017e16ffd08663d20b4a3b3fcb128cae9ccee54/opendbc_repo/opendbc/car/rivian/values.py#L127-L136). The point is to give the existing steering controller more authority when the original torque limit is reached, without requiring the hardware used by EVPilot's angle-steering builds.
 
-**This is not self-driving or a recommended first install.** If you've never used a comma, start with [official openpilot](https://comma.ai/openpilot) on a [supported vehicle](https://comma.ai/vehicles). AdventureEV raises a limit in the hardware's safety firmware. The [openpilot community's fork guide](https://github.com/commaai/openpilot/wiki/Forks#badunsafe-forks) specifically warns against changing those limits and says affected devices may lose access to comma's online services. Passing software tests is not proof of safe steering on the road. Keep your hands on the wheel, eyes on the road, and be ready to take over immediately.
+**This is not self-driving or a recommended first install.** If you've never used a comma, start with [official openpilot](https://comma.ai/openpilot) on a [supported vehicle](https://comma.ai/vehicles). AdventureEV raises a steering limit in the hardware's safety firmware; see [the upstream guidance and why we keep logs local](#why-adventureev-keeps-logs-local). Passing software tests is not proof of safe steering on the road. Keep your hands on the wheel, eyes on the road, and be ready to take over immediately.
 
 ## Where it comes from
 
@@ -35,9 +35,9 @@ The speeds shown are rounded; the software interpolates the limits between its s
 
 ## Why AdventureEV keeps logs local
 
-The [community-maintained openpilot fork guide](https://github.com/commaai/openpilot/wiki/Forks#badunsafe-forks) says changing panda's steering limits is prohibited under comma's safety guidelines. It also warns that a device may be banned from comma's servers if it uploads logs from a fork with those changes. AdventureEV raises the Rivian steering limit in panda, so we've chosen to keep this build's logs on the device rather than send them to comma connect or sunnylink.
+The [community-maintained openpilot fork guide](https://github.com/commaai/openpilot/wiki/Forks#badunsafe-forks) lists changes to panda's steering-limit values among features that “do not meet comma safety guidelines.” Its warning is: “The features may get you banned if your device logs are uploaded to the comma server.”
 
-**Keeping logs local does not make AdventureEV compliant with comma's steering-limit guideline.** The guide does not ask forks to disable uploads or say that doing so protects access to comma's services. If keeping access to comma connect is essential, use official openpilot rather than relying on disabled uploads.
+AdventureEV raises those limits on Rivian. In response to the guide's warning, we chose to disable the built-in log uploads. That choice does not change the steering limits.
 
 AdventureEV still records drive and diagnostic logs locally. It disables the built-in uploaders, remote requests for recorded logs or clips, and forwarding of saved diagnostics and stats. Existing upload settings cannot override this, and reconnecting does not resume saved upload requests. Setup, updates, and other online features can still use the network. This change cannot remove data already uploaded by a previous build.
 

@@ -5,6 +5,9 @@ from openpilot.common.hardware.hw import Paths
 CAMERA_FPS = 20
 SEGMENT_LENGTH = 60
 
+# AdventureEV keeps recordings and diagnostic logs on the device.
+LOG_UPLOADS_ENABLED = False
+
 STATS_DIR_FILE_LIMIT = 10000
 STATS_SOCKET = "ipc:///tmp/stats"
 STATS_FLUSH_TIME_S = 60

@@ -15,7 +15,7 @@ A **comma four** is a windshield-mounted device with cameras and a computer. A *
 | [EVPilot](https://evpilotgo.com/) | The complete starting point is its [`torque` branch at `3415e93c`](https://github.com/evpilotgo/openpilot/commit/3415e93c4076b3053f737174de8b6a44c75971e5). This brings in EVPilot's Rivian integration, built in part on xnor-tech's Rivian port, and its Rivian-specific steering and cruise behavior. It includes EVPilot's Enhanced MADS and lane-centering options; those aren't new AdventureEV features. |
 | [AdventurePilot](https://github.com/AdventurePilotDev/AdventurePilot) | The speed-dependent Rivian steering torque limits for the controller and the safety firmware. No other AdventurePilot features are imported. |
 
-On this build, steering is **torque-based**: it asks the truck's electric power steering for a turning force, not a specific steering-wheel angle. It does not add angle steering or require the xnor Extreme kit. With openpilot's optional experimental speed control left off, Rivian's own adaptive cruise still manages speed and following distance. AdventureEV does not change cruise-control logic, driving models, driver monitoring, or logging from its EVPilot base. This guide does not cover experimental speed control, aftermarket harnesses, other comma models, or Gen 2 Rivians.
+On this build, steering is **torque-based**: it asks the truck's electric power steering for a turning force, not a specific steering-wheel angle. It does not add angle steering or require the xnor Extreme kit. With openpilot's optional experimental speed control left off, Rivian's own adaptive cruise still manages speed and following distance. AdventureEV does not change cruise-control logic, driving models, or driver monitoring from its EVPilot base. This guide does not cover experimental speed control, aftermarket harnesses, other comma models, or Gen 2 Rivians.
 
 ## What changed
 
@@ -33,6 +33,12 @@ On this build, steering is **torque-based**: it asks the truck's electric power 
 
 The speeds shown are rounded; the software interpolates the limits between its speed breakpoints. See the [complete comparison with EVPilot](https://github.com/jschert/AdventureEV/compare/3415e93c4076b3053f737174de8b6a44c75971e5...AdventureEV) for the exact changes. This fork does not automatically pull new code from its upstream projects.
 
+## Log privacy
+
+AdventureEV still records drive and diagnostic logs locally. The built-in comma connect and sunnylink uploaders, remote requests for recorded logs or clips, and forwarding of saved diagnostics and stats are disabled. Existing upload settings don't override this, and a reconnect does not resume saved upload requests.
+
+This is not an offline mode: setup, updates, and other online features can still use the network. Nothing here removes data that was already uploaded by a previous build. Disabling uploads does not change the steering-limit warning above.
+
 ## Install on a comma four
 
 1. Confirm you have a **Gen 1 R1T or R1S** and the **vehicle-specific standard comma harness**. Follow [comma's hardware setup guide](https://comma.ai/setup) for the mount, wiring, and power. If you already use a different build, save any logs or settings you need first: uninstalling can remove local data and settings.
@@ -40,7 +46,7 @@ The speeds shown are rounded; the software interpolates the limits between its s
 3. Choose **Custom Software** and enter **`jschert/AdventureEV`** exactly. No GitHub account or computer is needed. This is comma's `account/branch` shorthand; the old `jschert/openpilot` GitHub address redirects to this repository.
 4. Let installation and the first startup finish while parked. Startup can take longer while the device builds the software. Follow any on-screen setup and calibration prompts. If there's a fault, calibration won't finish, or steering feels wrong, stop using the assistance and return to official software.
 
-**Return to official openpilot:** While parked, uninstall AdventureEV from **Settings → Software** and enter **`openpilot.comma.ai`** on the **Custom Software** screen. If you cannot reach Settings, use [comma's device support guide](https://comma.ai/support/comma-four-common-issues) for recovery. Review on-device data and upload settings before driving; depending on your settings and services, drive logs can include video and location.
+**Return to official openpilot:** While parked, uninstall AdventureEV from **Settings → Software** and enter **`openpilot.comma.ai`** on the **Custom Software** screen. If you cannot reach Settings, use [comma's device support guide](https://comma.ai/support/comma-four-common-issues) for recovery. Other builds have their own upload behavior.
 
 ## License and affiliation
 

@@ -4,8 +4,12 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import json
+from unittest import mock
+
 from openpilot.sunnypilot.sunnylink.athena import sunnylinkd
 from openpilot.common.test import OpenpilotTestCase
+from openpilot.system.athena.rpc import SERVER_ERROR, handle
 
 
 class TestSunnylinkdMethods(OpenpilotTestCase):
@@ -66,6 +70,24 @@ class TestSunnylinkdMethods(OpenpilotTestCase):
     session.join()
     assert sunnylinkd.DISALLOW_LOG_UPLOAD.is_set()
     sunnylinkd.DISALLOW_LOG_UPLOAD.clear()
+
+  def test_remote_request_cannot_enable_log_uploads(self):
+    response = json.loads(handle({"jsonrpc": "2.0", "id": 1, "method": "toggleLogUpload", "params": {"enabled": True}}))
+    assert response["error"]["code"] == SERVER_ERROR
+    assert response["error"]["message"] == "Log uploads are disabled on AdventureEV"
+
+  def test_reconnect_does_not_load_saved_uploads(self):
+    with (mock.patch.object(sunnylinkd, "die_with_parent"),
+          mock.patch.object(sunnylinkd, "create_connection"),
+          mock.patch.object(sunnylinkd, "handle_long_poll") as session,
+          mock.patch.object(sunnylinkd.UploadQueueCache, "initialize") as restore,
+          mock.patch.object(sunnylinkd, "SunnylinkApi")):
+      for _ in range(2):
+        sunnylinkd.run_session("wss://localhost:1238", 0)
+
+    assert session.call_count == 2
+    restore.assert_not_called()
+
 
 class TestSaveParamsReal:
   """The real decode path (no mock): sunnylink's map download sends OsmLocationTitle unencoded."""

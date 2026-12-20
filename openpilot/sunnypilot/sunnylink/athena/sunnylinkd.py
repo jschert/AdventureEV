@@ -26,6 +26,7 @@ from openpilot.common.params import Params, ParamKeyType
 from openpilot.common.realtime import set_core_affinity
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.hardware.hw import Paths
+from openpilot.system.loggerd.config import LOG_UPLOADS_ENABLED
 from openpilot.system.athena.athenad import ws_send, jsonrpc_handler, die_with_parent, fork, get_route_source, \
   recv_queue, UploadQueueCache, upload_queue, backoff, ws_manage, log_handler, start_local_proxy_shim, upload_handler, stat_handler
 from websocket import (ABNF, WebSocket, WebSocketException, WebSocketTimeoutException,
@@ -77,22 +78,25 @@ BLOCKED_PARAMS = {
 
 def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
   cloudlog.info("sunnylinkd.handle_long_poll started")
-  sm = messaging.SubMaster(['deviceState'])
+  sm = messaging.SubMaster(['deviceState']) if LOG_UPLOADS_ENABLED else None
   end_event = threading.Event()
   comma_prime_cellular_end_event = threading.Event()
 
   threads = [
-              threading.Thread(target=ws_manage, args=(ws, end_event), name='ws_manage'),
-              threading.Thread(target=ws_recv, args=(ws, end_event), name='ws_recv'),
-              threading.Thread(target=ws_send, args=(ws, end_event), name='ws_send'),
-              threading.Thread(target=ws_ping, args=(ws, end_event), name='ws_ping'),
-              threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler'),
-              threading.Thread(target=sunny_log_handler, args=(end_event, comma_prime_cellular_end_event), name='log_handler'),
-              threading.Thread(target=stat_handler, args=(end_event, Paths.stats_sp_root(), True), name='stat_handler'),
-            ] + [
-              threading.Thread(target=jsonrpc_handler, args=(end_event, partial(startLocalProxy, end_event), SUNNYLINK_PROXY_URI), name=f'worker_{x}')
-              for x in range(HANDLER_THREADS)
-            ]
+    threading.Thread(target=ws_manage, args=(ws, end_event), name='ws_manage'),
+    threading.Thread(target=ws_recv, args=(ws, end_event), name='ws_recv'),
+    threading.Thread(target=ws_send, args=(ws, end_event), name='ws_send'),
+    threading.Thread(target=ws_ping, args=(ws, end_event), name='ws_ping'),
+  ] + [
+    threading.Thread(target=jsonrpc_handler, args=(end_event, partial(startLocalProxy, end_event), SUNNYLINK_PROXY_URI), name=f'worker_{x}')
+    for x in range(HANDLER_THREADS)
+  ]
+  if LOG_UPLOADS_ENABLED:
+    threads += [
+      threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler'),
+      threading.Thread(target=sunny_log_handler, args=(end_event, comma_prime_cellular_end_event), name='log_handler'),
+      threading.Thread(target=stat_handler, args=(end_event, Paths.stats_sp_root(), True), name='stat_handler'),
+    ]
 
   for thread in threads:
     thread.daemon = True
@@ -103,11 +107,12 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
         cloudlog.warning("Exiting sunnylinkd.handle_long_poll as SunnylinkEnabled is False")
         break
 
-      sm.update(0)
       if exit_event is not None and exit_event.is_set():
-        end_event.set()
-        comma_prime_cellular_end_event.set()
+        break
+      if sm is None:
+        continue
 
+      sm.update(0)
       prime_type = params.get("PrimeType") or 0
       metered = sm['deviceState'].networkMetered
 
@@ -174,6 +179,8 @@ def sunny_log_handler(end_event: threading.Event, comma_prime_cellular_end_event
 
 @dispatcher.add_method(enabled=boolean)
 def toggleLogUpload(enabled: bool):
+  if enabled and not LOG_UPLOADS_ENABLED:
+    raise PermissionError("Log uploads are disabled on AdventureEV")
   DISALLOW_LOG_UPLOAD.clear() if enabled and DISALLOW_LOG_UPLOAD.is_set() else DISALLOW_LOG_UPLOAD.set()
 
 
@@ -309,7 +316,8 @@ def run_session(ws_uri: str, retries: int) -> None:
       timeout=SUNNYLINK_RECONNECT_TIMEOUT_S,
     )
     cloudlog.event("sunnylinkd.main.connected_ws", ws_uri=ws_uri, retries=retries, duration=time.monotonic() - start)
-    UploadQueueCache.initialize(upload_queue)
+    if LOG_UPLOADS_ENABLED:
+      UploadQueueCache.initialize(upload_queue)
     handle_long_poll(ws, None)
   except Exception as e:
     if isinstance(e, (ConnectionError, TimeoutError, WebSocketException)):

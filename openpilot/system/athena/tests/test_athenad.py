@@ -22,6 +22,7 @@ from openpilot.common.params import Params
 from openpilot.common.timeout import Timeout
 from openpilot.system.athena import athenad
 from openpilot.system.athena.athenad import MAX_RETRY_COUNT, UPLOAD_SESS, dispatcher
+from openpilot.system.athena.rpc import METHOD_NOT_FOUND, SERVER_ERROR, handle
 from openpilot.system.athena.tests.helpers import HTTPRequestHandler, MockWebsocket, MockApi, EchoSocket
 from openpilot.selfdrive.test.helpers import http_server_context
 from openpilot.common.hardware.hw import Paths
@@ -308,30 +309,39 @@ class TestAthenadMethods(OpenpilotTestCase):
     resp = athenad._do_upload(item)
     assert resp.status_code == 201
 
-  def test_upload_file_to_url(self, host):
-    fn = self._create_file('qlog.zst')
+  def test_remote_log_upload_is_rejected(self):
+    fn = self._create_file('qlog.zst', data=b'local drive log')
+    file = {"fn": "qlog.zst", "url": "http://localhost:1238/qlog.zst", "headers": {}}
+    for method, params in (("uploadFileToUrl", file), ("uploadFilesToUrls", {"files_data": [file]})):
+      response = json.loads(handle({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
+      assert response["error"]["code"] == SERVER_ERROR
+      assert response["error"]["message"] == "Log uploads are disabled on AdventureEV"
 
-    resp = dispatcher["uploadFileToUrl"]("qlog.zst", f"{host}/qlog.zst", {})
-    assert resp['enqueued'] == 1
-    assert 'failed' not in resp
-    assert {"path": fn, "url": f"{host}/qlog.zst", "headers": {}}.items() <= resp['items'][0].items()
-    assert resp['items'][0].get('id') is not None
-    assert athenad.upload_queue.qsize() == 1
+    assert athenad.upload_queue.empty()
+    assert self.params.get("AthenadUploadQueue") == []
+    with open(fn, "rb") as log:
+      assert log.read() == b'local drive log'
 
-  def test_upload_file_to_url_duplicate(self, host):
-    self._create_file('qlog.zst')
+  def test_remote_video_export_is_unavailable(self):
+    response = json.loads(handle({"jsonrpc": "2.0", "id": 1, "method": "getClipChunk", "params": {"filename": "clip.mp4", "offset": 0}}))
+    assert response["error"]["code"] == METHOD_NOT_FOUND
 
-    url1 = f"{host}/qlog.zst?sig=sig1"
-    dispatcher["uploadFileToUrl"]("qlog.zst", url1, {})
+  def test_saved_upload_request_is_not_restored_on_reconnect(self):
+    fn = self._create_file('qlog.zst', data=b'local drive log')
+    item = athenad.UploadItem(path=fn, url="http://localhost:1238/qlog.zst", headers={}, created_at=0, id="saved")
+    self.params.put("AthenadUploadQueue", [asdict(item)], block=True)
 
-    # Upload same file again, but with different signature
-    url2 = f"{host}/qlog.zst?sig=sig2"
-    resp = dispatcher["uploadFileToUrl"]("qlog.zst", url2, {})
-    assert resp == {'enqueued': 0, 'items': []}
+    with (mock.patch.object(athenad, "die_with_parent"),
+          mock.patch.object(athenad, "create_connection"),
+          mock.patch.object(athenad, "ws_manage", side_effect=lambda ws, end_event: end_event.set()),
+          mock.patch.object(athenad, "ws_recv"),
+          mock.patch.object(athenad, "ws_send")):
+      for _ in range(2):
+        athenad.run_session("ws://localhost:1238", self.default_params["DongleId"], 0)
+        assert athenad.upload_queue.empty()
 
-  def test_upload_file_to_url_does_not_exist(self, host):
-    not_exists_resp = dispatcher["uploadFileToUrl"]("does_not_exist.zst", "http://localhost:1238", {})
-    assert not_exists_resp == {'enqueued': 0, 'items': [], 'failed': ['does_not_exist.zst']}
+    with open(fn, "rb") as log:
+      assert log.read() == b'local drive log'
 
   @with_upload_handler
   def test_upload_handler(self, host):

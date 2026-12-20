@@ -45,7 +45,7 @@ from openpilot.common.utils import CallbackReader, get_upload_stream
 from openpilot.common.params import Params
 from openpilot.common.realtime import set_core_affinity
 from openpilot.common.hardware import HARDWARE, PC
-from openpilot.system.loggerd.config import CAMERA_FPS, SEGMENT_LENGTH
+from openpilot.system.loggerd.config import CAMERA_FPS, LOG_UPLOADS_ENABLED, SEGMENT_LENGTH
 from openpilot.system.loggerd.xattr_cache import getxattr, setxattr
 from openpilot.tools.lib.helpers import RE
 from openpilot.common.swaglog import cloudlog
@@ -233,23 +233,25 @@ def run_session(ws_uri: str, dongle_id: str, retries: int) -> None:
     cloudlog.exception("athenad.main.exception")
     sys.exit(1)
   cloudlog.event("athenad.main.connected_ws", ws_uri=ws_uri, retries=retries, duration=time.monotonic() - start)
-  UploadQueueCache.initialize(upload_queue)
 
   end_event = threading.Event()
   threads = [
     threading.Thread(target=ws_manage, args=(ws, end_event), name='ws_manage'),
     threading.Thread(target=ws_recv, args=(ws, end_event), name='ws_recv'),
     threading.Thread(target=ws_send, args=(ws, end_event), name='ws_send'),
-    threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler'),
-    threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler2'),
-    threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler3'),
-    threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler4'),
-    threading.Thread(target=log_handler, args=(end_event,), name='log_handler'),
-    threading.Thread(target=stat_handler, args=(end_event,), name='stat_handler'),
   ] + [
     threading.Thread(target=jsonrpc_handler, args=(end_event,), name=f'worker_{x}')
     for x in range(HANDLER_THREADS)
   ]
+  if LOG_UPLOADS_ENABLED:
+    UploadQueueCache.initialize(upload_queue)
+    threads += [
+      threading.Thread(target=upload_handler, args=(end_event,), name=f'upload_handler_{i}')
+      for i in range(4)
+    ] + [
+      threading.Thread(target=log_handler, args=(end_event,), name='log_handler'),
+      threading.Thread(target=stat_handler, args=(end_event,), name='stat_handler'),
+    ]
 
   for thread in threads:
     thread.daemon = True
@@ -682,13 +684,14 @@ class VideoClips:
 
 
 video_clips = VideoClips()
-dispatcher.add_method(video_clips.createClip, route=regex(RE.ROUTE_NAME),
-                      source_start_time=number(0, 24*3600), source_end_time=number(0, 24*3600),
-                      clip=struct({"camera": regex(r'[a-z]*camera\.hevc'), "filename": CLIP_FILENAME, "bitrate": number(1, 20),
-                                   "speedup": integer(1, 10)}))
-dispatcher.add_method(video_clips.getClipState, route=regex(RE.ROUTE_NAME))
-dispatcher.add_method(video_clips.deleteClip, filename=CLIP_FILENAME)
-dispatcher.add_method(video_clips.getClipChunk, filename=CLIP_FILENAME, offset=integer(0, 2**32))
+if LOG_UPLOADS_ENABLED:
+  dispatcher.add_method(video_clips.createClip, route=regex(RE.ROUTE_NAME),
+                        source_start_time=number(0, 24*3600), source_end_time=number(0, 24*3600),
+                        clip=struct({"camera": regex(r'[a-z]*camera\.hevc'), "filename": CLIP_FILENAME, "bitrate": number(1, 20),
+                                     "speedup": integer(1, 10)}))
+  dispatcher.add_method(video_clips.getClipState, route=regex(RE.ROUTE_NAME))
+  dispatcher.add_method(video_clips.deleteClip, filename=CLIP_FILENAME)
+  dispatcher.add_method(video_clips.getClipChunk, filename=CLIP_FILENAME, offset=integer(0, 2**32))
 
 
 @dispatcher.add_method(fn=regex(DATA_PATH), url=UPLOAD_URL, headers=UPLOAD_HEADERS)
@@ -704,6 +707,9 @@ def uploadFileToUrl(fn: str, url: str, headers: dict[str, str]) -> UploadFilesTo
 
 @dispatcher.add_method(files_data=list_of(UPLOAD_FILE))
 def uploadFilesToUrls(files_data: list[UploadFileDict]) -> UploadFilesToUrlResponse:
+  if not LOG_UPLOADS_ENABLED:
+    raise PermissionError("Log uploads are disabled on AdventureEV")
+
   files = map(UploadFile.from_dict, files_data)
 
   items: list[UploadItemDict] = []
@@ -1215,7 +1221,7 @@ def main(exit_event: threading.Event | None = None):
   # this process only supervises, it has no threads so forking is safe
   session = route_source = None
   conn_retries = 0
-  clip_worker = fork(video_clips.worker)
+  clip_worker = fork(video_clips.worker) if LOG_UPLOADS_ENABLED else None
   try:
     while not exit_event.is_set():
       if (new_source := get_route_source()) != route_source:
@@ -1225,7 +1231,7 @@ def main(exit_event: threading.Event | None = None):
       retry_at = math.inf
       # back off once the session ends, but reconnect right away when the network changes
       while time.monotonic() < retry_at and get_route_source() == route_source and not exit_event.wait(0.1):
-        if not clip_worker.is_alive():
+        if clip_worker is not None and not clip_worker.is_alive():
           clip_worker = fork(video_clips.worker)
         if retry_at == math.inf and not session.is_alive():
           # a connection that ends right away, like the server closing it, still backs off

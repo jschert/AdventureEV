@@ -143,8 +143,11 @@ class CarControllerParams:
   # 250 is ~2.8 m/s^2 above 17 m/s, then linearly ramps to ~1.6 m/s^2 from 17 m/s to 9 m/s
   # TODO: it is theorized older models have different steering racks and achieve down to half the
   #  lateral acceleration referenced here at all speeds. detect this and ship a torque increase for those models
-  STEER_MAX = 250  # 350 is intended to maintain lateral accel, not increase it
-  STEER_MAX_LOOKUP = [9, 17], [350, 250]
+  # AdventureEV: torque curve from AdventurePilot, 10-33% above comma's [9, 17], [350, 250].
+  # Must stay at or below RIVIAN_STEERING_LIMITS in safety/modes/rivian.h at every speed, or the panda
+  # blocks the message and steering drops out. test_software_torque_within_safety checks this.
+  STEER_MAX = 385  # peak of the lookup below
+  STEER_MAX_LOOKUP = [9, 13, 25, 27], [385, 350, 295, 275]
   STEER_STEP = 1
   STEER_DELTA_UP = 3  # torque increase per refresh
   STEER_DELTA_DOWN = 5  # torque decrease per refresh

@@ -1,3 +1,25 @@
+# AdventureEV
+
+A personal fork for the Gen 1 Rivian R1T and R1S with the stock comma harness. It is the [EVPilot](https://github.com/evpilotgo/openpilot) `torque` branch with the higher steering torque limits from [AdventurePilot](https://github.com/AdventurePilotDev/AdventurePilot).
+
+| Speed | EVPilot / comma maximum | AdventureEV maximum |
+|---|---|---|
+| 20 mph or less | 350 | 385 |
+| 30 mph | 295 | 348 |
+| 38 mph | 250 | 332 |
+| 50 mph | 250 | 307 |
+| 65 mph or more | 250 | 275 |
+
+**This fork changes safety code.** The panda's torque limit for Rivian is raised to match, in `opendbc_repo/opendbc/safety/modes/rivian.h`. The full safety test suite is kept, with an added test that the panda accepts every torque the software can send. Rerun it after merging any EVPilot update: `opendbc_repo/opendbc/safety/tests/test.sh`
+
+This is driver assistance, not self-driving. Keep your hands on the wheel and your eyes on the road. It is not affiliated with or endorsed by comma.ai, sunnypilot, EVPilot, AdventurePilot or Rivian, and comes with no warranty.
+
+This project uses software from Haibin Wen and SUNNYPILOT LLC and is licensed under a custom license requiring permission for use. See [LICENSE.md](LICENSE.md) and [LICENSE](LICENSE).
+
+The sunnypilot README follows.
+
+---
+
 ![](https://user-images.githubusercontent.com/47793918/233812617-beab2e71-57b9-479e-8bff-c3931347ca40.png)
 
 ## 🌞 What is sunnypilot?

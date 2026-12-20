@@ -20,7 +20,7 @@ class TestRivianSafetyBase(common.CarSafetyTest, common.AngleSteeringSafetyTest,
   FWD_BLACKLISTED_ADDRS = {0: [0x321, 0x162], 2: [0x100, 0x110, 0x120]}
 
   # Torque limits
-  MAX_TORQUE_LOOKUP = [9, 17], [350, 250]
+  MAX_TORQUE_LOOKUP = [9, 25, 27], [385, 295, 275]
   DYNAMIC_MAX_TORQUE = True
   MAX_RATE_UP = 3
   MAX_RATE_DOWN = 5
@@ -119,6 +119,17 @@ class TestRivianSafetyBase(common.CarSafetyTest, common.AngleSteeringSafetyTest,
     if not self.ENHANCED_MADS:
       raise NotImplementedError
     return self._stalk_msg(1 if enabled else 0)
+
+  def test_software_torque_within_safety(self):
+    # AdventureEV: the panda must accept the full torque the car controller can ask for at every speed, both ways.
+    # a blocked message would drop steering mid curve
+    for speed in np.arange(0, 45, 0.1):
+      steer_max = round(float(np.interp(speed, *CarControllerParams.STEER_MAX_LOOKUP)))
+      self._reset_speed_measurement(speed)
+      for torque in (steer_max, -steer_max):
+        self.safety.set_controls_allowed(True)
+        self._set_prev_torque(torque)
+        self.assertTrue(self._tx(self._torque_cmd_msg(torque)), f"{speed=:.1f} {torque=}")
 
   def test_mads_button_only_with_enhanced_mads(self):
     # with ACC engaged UP_1 is a cancel, not a MADS press

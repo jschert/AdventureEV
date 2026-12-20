@@ -124,11 +124,13 @@ static bool rivian_tx_hook(const CANPacket_t *msg) {
   };
 
   const TorqueSteeringLimits RIVIAN_STEERING_LIMITS = {
-    .max_torque = 350,
+    // AdventureEV: raised from comma's 350 -> 250 to AdventurePilot's limits. This three point envelope
+    // sits at or above the software's STEER_MAX_LOOKUP in car/rivian/values.py at every speed
+    .max_torque = 385,
     .dynamic_max_torque = true,
     .max_torque_lookup = {
-      {9.f, 17.f, 17.f},
-      {350.0f, 250.0f, 250.0f},
+      {9.f, 25.f, 27.f},
+      {385.0f, 295.0f, 275.0f},
     },
     .max_rate_up = 3,
     .max_rate_down = 5,

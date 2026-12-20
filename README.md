@@ -1,64 +1,55 @@
 # AdventureEV
 
-A personal fork for the Gen 1 Rivian R1T and R1S with the stock comma harness. It is the [EVPilot](https://github.com/evpilotgo/openpilot) `torque` branch with the higher steering torque limits from [AdventurePilot](https://github.com/AdventurePilotDev/AdventurePilot).
+AdventureEV is a personal, experimental driver-assistance fork for **first-generation Rivian R1T and R1S vehicles using a comma four and the standard comma Rivian harness**. It takes [EVPilot's torque-only build](https://github.com/evpilotgo/openpilot/releases/tag/torque-2026.12.16-3415e93) and adopts [AdventurePilot's Rivian steering torque limits](https://github.com/AdventurePilotDev/AdventurePilot/blob/5017e16ffd08663d20b4a3b3fcb128cae9ccee54/opendbc_repo/opendbc/car/rivian/values.py#L127-L136). The point is to give the existing steering controller more authority when the original torque limit is reached, without requiring the hardware used by EVPilot's angle-steering builds.
 
-| Speed | EVPilot / comma maximum | AdventureEV maximum |
-|---|---|---|
+**This is not self-driving or a recommended first install.** If you've never used a comma, start with [official openpilot](https://comma.ai/openpilot) on a [supported vehicle](https://comma.ai/vehicles). AdventureEV raises a limit in the hardware's safety firmware. The [openpilot community's fork guide](https://github.com/commaai/openpilot/wiki/Forks#badunsafe-forks) specifically warns against changing those limits and says affected devices may lose access to comma's online services. Passing software tests is not proof of safe steering on the road. Keep your hands on the wheel, eyes on the road, and be ready to take over immediately.
+
+## Where it comes from
+
+A **comma four** is a windshield-mounted device with cameras and a computer. A **harness** is the vehicle-specific wiring that lets it communicate with the truck. **openpilot** is the software that runs on the device. A **fork** is a separately maintained version of that software, not an app you install alongside it.
+
+| Project | What AdventureEV uses |
+| --- | --- |
+| [comma.ai openpilot](https://github.com/commaai/openpilot) | The original driving stack: camera-based driving models, steering and cruise-control software, driver monitoring, and the on-device interface. |
+| [sunnypilot](https://github.com/sunnypilot/sunnypilot) | The openpilot fork underneath EVPilot, with features such as the driving-model picker and MADS, which can let you use steering assistance separately from cruise. |
+| [EVPilot](https://evpilotgo.com/) | The complete starting point is its [`torque` branch at `3415e93c`](https://github.com/evpilotgo/openpilot/commit/3415e93c4076b3053f737174de8b6a44c75971e5). This brings in EVPilot's Rivian integration, built in part on xnor-tech's Rivian port, and its Rivian-specific steering and cruise behavior. It includes EVPilot's Enhanced MADS and lane-centering options; those aren't new AdventureEV features. |
+| [AdventurePilot](https://github.com/AdventurePilotDev/AdventurePilot) | The speed-dependent Rivian steering torque limits for the controller and the safety firmware. No other AdventurePilot features are imported. |
+
+On this build, steering is **torque-based**: it asks the truck's electric power steering for a turning force, not a specific steering-wheel angle. It does not add angle steering or require the xnor Extreme kit. With openpilot's optional experimental speed control left off, Rivian's own adaptive cruise still manages speed and following distance. AdventureEV does not change cruise-control logic, driving models, driver monitoring, or logging from its EVPilot base. This guide does not cover experimental speed control, aftermarket harnesses, other comma models, or Gen 2 Rivians.
+
+## What changed
+
+- The [Rivian controller](opendbc_repo/opendbc/car/rivian/values.py) can request more steering torque at a given speed. These are caps in the controller's own units, not newton-metres and not the force the truck will always apply.
+- The [Rivian safety firmware](opendbc_repo/opendbc/safety/modes/rivian.h) that runs on the device's vehicle-communications board (called **panda**) checks steering requests before they reach the truck. Its cap was raised to cover the new controller range. The steering rate limits were not changed.
+- A [regression test](opendbc_repo/opendbc/safety/tests/test_rivian.py) checks that the firmware accepts the controller's maximum request in both directions across a range of simulated speeds. The full [safety suite](opendbc_repo/opendbc/safety/tests/test.sh) passed on the [published software revision `aa913820`](https://github.com/jschert/AdventureEV/commit/aa913820ae30e7688b1fae1d1b1d48c2c77a4417), with 100% line and branch coverage under the suite's rules. That does not validate handling, stability, or recovery in a real vehicle.
+
+| Speed (approx.) | EVPilot controller cap | AdventureEV controller cap |
+| --- | ---: | ---: |
 | 20 mph or less | 350 | 385 |
-| 30 mph | 295 | 348 |
+| 29 mph | 300 | 350 |
 | 38 mph | 250 | 332 |
-| 50 mph | 250 | 307 |
-| 65 mph or more | 250 | 275 |
+| 56 mph | 250 | 295 |
+| 60 mph or more | 250 | 275 |
 
-**This fork changes safety code.** The panda's torque limit for Rivian is raised to match, in `opendbc_repo/opendbc/safety/modes/rivian.h`. The full safety test suite is kept, with an added test that the panda accepts every torque the software can send. Rerun it after merging any EVPilot update: `opendbc_repo/opendbc/safety/tests/test.sh`
+The speeds shown are rounded; the software interpolates the limits between its speed breakpoints. See the [complete comparison with EVPilot](https://github.com/jschert/AdventureEV/compare/3415e93c4076b3053f737174de8b6a44c75971e5...AdventureEV) for the exact changes. This fork does not automatically pull new code from its upstream projects.
 
-This is driver assistance, not self-driving. Keep your hands on the wheel and your eyes on the road. It is not affiliated with or endorsed by comma.ai, sunnypilot, EVPilot, AdventurePilot or Rivian, and comes with no warranty.
+## Install on a comma four
 
-This project uses software from Haibin Wen and SUNNYPILOT LLC and is licensed under a custom license requiring permission for use. See [LICENSE.md](LICENSE.md) and [LICENSE](LICENSE).
+1. Confirm you have a **Gen 1 R1T or R1S** and the **vehicle-specific standard comma harness**. Follow [comma's hardware setup guide](https://comma.ai/setup) for the mount, wiring, and power. If you already use a different build, save any logs or settings you need first: uninstalling can remove local data and settings.
+2. With the vehicle **parked** and the device on reliable power and Wi-Fi, go to **Settings → Software → Uninstall openpilot** if software is already installed. Wait for the setup screen. On a new device, start from that screen.
+3. Choose **Custom Software** and enter **`jschert/AdventureEV`** exactly. No GitHub account or computer is needed. This is comma's `account/branch` shorthand; the old `jschert/openpilot` GitHub address redirects to this repository.
+4. Let installation and the first startup finish while parked. Startup can take longer while the device builds the software. Follow any on-screen setup and calibration prompts. If there's a fault, calibration won't finish, or steering feels wrong, stop using the assistance and return to official software.
 
-The sunnypilot README follows.
+**Return to official openpilot:** While parked, uninstall AdventureEV from **Settings → Software** and enter **`openpilot.comma.ai`** on the **Custom Software** screen. If you cannot reach Settings, use [comma's device support guide](https://comma.ai/support/comma-four-common-issues) for recovery. Review on-device data and upload settings before driving; depending on your settings and services, drive logs can include video and location.
 
----
+## License and affiliation
 
-![](https://user-images.githubusercontent.com/47793918/233812617-beab2e71-57b9-479e-8bff-c3931347ca40.png)
+This is an independent project, not affiliated with or endorsed by comma.ai, sunnypilot, EVPilot, AdventurePilot, xnor-tech, or Rivian. It comes with no warranty. You are responsible for complying with local laws and regulations.
 
-## 🌞 What is sunnypilot?
-[sunnypilot](https://github.com/sunnyhaibin/sunnypilot) is a fork of comma.ai's openpilot, an open source driver assistance system. sunnypilot offers the user a unique driving experience for over 300+ supported car makes and models with modified behaviors of driving assist engagements. sunnypilot complies with comma.ai's safety rules as accurately as possible.
+This project uses software from Haibin Wen and SUNNYPILOT LLC and is licensed under a custom license requiring permission for use. See [LICENSE.md](LICENSE.md) for the custom terms and [LICENSE](LICENSE) for the original openpilot MIT license.
 
-## 💭 Join our Community Forum
-Join the official sunnypilot community forum to stay up to date with all the latest features and be a part of shaping the future of sunnypilot!
-* https://community.sunnypilot.ai/
-
-## Documentation
-https://docs.sunnypilot.ai/ is your one stop shop for everything from features to installation to FAQ about the sunnypilot
-
-## 🚘 Running on a dedicated device in a car
-First, check out this list of items you'll need to [get started](https://community.sunnypilot.ai/t/getting-started-using-sunnypilot-in-your-supported-car/251).
-
-## Installation
-Next, refer to the sunnypilot community forum for [installation instructions](https://community.sunnypilot.ai/t/read-before-installing-sunnypilot/254), as well as a complete list of [Recommended Branch Installations](https://community.sunnypilot.ai/t/recommended-branch-installations/235).
-
-## 🎆 Pull Requests
-We welcome both pull requests and issues on GitHub. Bug fixes are encouraged.
-
-Pull requests should be against the most current `master` branch.
-
-## 📊 User Data
-
-By default, sunnypilot uploads the driving data to comma servers. You can also access your data through [comma connect](https://connect.comma.ai/).
-
-sunnypilot is open source software. The user is free to disable data collection if they wish to do so.
-
-sunnypilot logs the road-facing camera, CAN, GPS, IMU, magnetometer, thermal sensors, crashes, and operating system logs.
-The driver-facing camera and microphone are only logged if you explicitly opt-in in settings.
-
-By using this software, you understand that use of this software or its related services will generate certain types of user data, which may be logged and stored at the sole discretion of comma. By accepting this agreement, you grant an irrevocable, perpetual, worldwide right to comma for the use of this data.
-
-## Licensing
-
-sunnypilot is released under the [MIT License](LICENSE). This repository includes original work as well as significant portions of code derived from [openpilot by comma.ai](https://github.com/commaai/openpilot), which is also released under the MIT license with additional disclaimers.
-
-The original openpilot license notice, including comma.ai’s indemnification and alpha software disclaimer, is reproduced below as required:
+<details>
+<summary>Original openpilot notice</summary>
 
 > openpilot is released under the MIT license. Some parts of the software are released under other licenses as specified.
 >
@@ -68,29 +59,4 @@ The original openpilot license notice, including comma.ai’s indemnification an
 > YOU ARE RESPONSIBLE FOR COMPLYING WITH LOCAL LAWS AND REGULATIONS.
 > NO WARRANTY EXPRESSED OR IMPLIED.**
 
-For full license terms, please see the [`LICENSE`](LICENSE) file.
-
-## 💰 Support sunnypilot
-If you find any of the features useful, consider becoming a [sponsor on GitHub](https://github.com/sponsors/sunnyhaibin) to support future feature development and improvements.
-
-
-By becoming a sponsor, you will gain access to exclusive content, early access to new features, and the opportunity to directly influence the project's development.
-
-
-<h3>GitHub Sponsor</h3>
-
-<a href="https://github.com/sponsors/sunnyhaibin">
-  <img src="https://user-images.githubusercontent.com/47793918/244135584-9800acbd-69fd-4b2b-bec9-e5fa2d85c817.png" alt="Become a Sponsor" width="300" style="max-width: 100%; height: auto;">
-</a>
-<br>
-
-<h3>PayPal</h3>
-
-<a href="https://paypal.me/sunnyhaibin0850" target="_blank">
-<img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" alt="PayPal this" title="PayPal - The safer, easier way to pay online!" border="0" />
-</a>
-<br></br>
-
-Your continuous love and support are greatly appreciated! Enjoy 🥰
-
-<span>-</span> Jason, Founder of sunnypilot
+</details>
